@@ -1,0 +1,5 @@
+# Versions confirmed to run elasticnet_experiments.py in the current dev environment;
+# not necessarily the exact versions used to originally generate elasticnet_results.json.
+numpy==2.4.4
+matplotlib==3.10.9
+scikit-learn==1.8.0

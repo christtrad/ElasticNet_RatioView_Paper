@@ -1,0 +1,120 @@
+{
+  "studyA_mean_within_group_corr": [
+    0.8661091159620131,
+    0.8899359805149546,
+    0.8855704044435656
+  ],
+  "studyA_T_fixed": 0.07912342618981323,
+  "studyA_z_star_sparsify_support_le_20": 1.0,
+  "studyA_z_star_group1_std_gt_0.5": null,
+  "studyA_support_size_at_z_-6_0_6": [
+    30,
+    23,
+    16
+  ],
+  "studyA_group1_std_at_z_-6_0_6": [
+    0.07807274114207392,
+    0.09887795533538564,
+    0.13156063215414968
+  ],
+  "studyA_group2_std_at_z_-6_0_6": [
+    0.08238503299035534,
+    0.09818605726468596,
+    0.14178016898465617
+  ],
+  "studyA_group3_std_at_z_-6_0_6": [
+    0.11125843168815373,
+    0.014535260285818969,
+    0.0
+  ],
+  "studyA_group3_null_active_count_at_z_-6_0_6": [
+    5,
+    1,
+    0
+  ],
+  "studyB_best_standard_grid": {
+    "mse": 2971.930453787802,
+    "alpha": 0.5623413251903491,
+    "rho": 0.98
+  },
+  "studyB_best_proposed_grid": {
+    "mse": 2971.9638109546618,
+    "alpha": 0.5623413251903491,
+    "rho": 0.9820137900379085
+  },
+  "studyB_fullgrid_distinct_support_sizes_standard": 6,
+  "studyB_fullgrid_distinct_support_sizes_proposed": 7,
+  "studyB_fullgrid_support_size_std_standard": 1.6413036132965795,
+  "studyB_fullgrid_support_size_std_proposed": 1.8608395591926312,
+  "studyB_per_T_distinct_support_sizes_standard": [
+    2,
+    2,
+    2,
+    3,
+    3,
+    5,
+    4
+  ],
+  "studyB_per_T_distinct_support_sizes_proposed": [
+    1,
+    1,
+    2,
+    3,
+    3,
+    4,
+    5
+  ],
+  "studyB_mean_per_T_distinct_standard": 3.0,
+  "studyB_mean_per_T_distinct_proposed": 2.7142857142857144,
+  "studyB_support_sizes_standard_grid_at_bestT": [
+    10,
+    10,
+    10,
+    10,
+    10,
+    9,
+    8
+  ],
+  "studyB_support_sizes_proposed_grid_at_bestT": [
+    10,
+    10,
+    10,
+    10,
+    9,
+    9,
+    8
+  ],
+  "studyB_distinct_support_sizes_standard": 3,
+  "studyB_distinct_support_sizes_proposed": 3,
+  "studyB_support_size_std_standard": 0.7284313590846836,
+  "studyB_support_size_std_proposed": 0.7284313590846836,
+  "studyB_roundtrip_max_abs_coef_diff": 0.0,
+  "studyB_roundtrip_alpha_rho_Tz": {
+    "alpha_star": 0.5623413251903491,
+    "rho_star": 0.98,
+    "T_rt": 0.5623413251903491,
+    "z_rt": 3.8918202981106256,
+    "alpha_rt": 0.5623413251903491,
+    "rho_rt": 0.98
+  },
+  "studyB_final_coefs": {
+    "age": -0.0,
+    "sex": -10.045169171150267,
+    "bmi": 24.7307985426027,
+    "bp": 14.522898808431014,
+    "s1": -7.064796926400132,
+    "s2": -0.0,
+    "s3": -8.849840606904314,
+    "s4": 2.85234444678642,
+    "s5": 24.467450595540768,
+    "s6": 2.9964722259838434
+  },
+  "studyB_final_alpha_rho": {
+    "alpha": 0.5623413251903491,
+    "rho": 0.98
+  },
+  "studyB_final_T_z": {
+    "T": 0.5623413251903491,
+    "z": 3.8918202981106256
+  }
+}

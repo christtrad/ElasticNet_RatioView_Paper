@@ -1,0 +1,266 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+
+\begin{document}
+
+\title{An Interpretable Ratio and Log-Ratio View of Elastic Net Regularization}
+
+\titlerunning{Ratio and Log-Ratio View of Elastic Net}
+
+\author{Mostafa El Hajjar\inst{1} \and Christ Trad\inst{1}}
+
+\authorrunning{M. El Hajjar and C. Trad}
+
+\institute{Department of Computer Science, Lebanese American University, Beirut, Lebanon\\
+\email{\{mostafa.elhajjar,christ.trad\}@lau.edu}}
+
+\maketitle
+
+\begin{abstract}
+Elastic Net regularization is widely used when a regression model must balance sparse variable selection with stable estimation under correlated predictors. In its standard form, this balance is controlled by a mixing parameter that interpolates between the Lasso and ridge regression. Although this formulation is mathematically convenient, it is not always the most direct way to explain the relative dominance of the two penalty components. This paper develops an interpretable view of Elastic Net through the ratio $B=\lambda_1/\lambda_2$ and the log-ratio $z=\log(B)$, where the ratio directly compares the sparsity-inducing ($\ell_1$) penalty to the shrinkage-inducing ($\ell_2$) penalty. We show that $z$ is exactly the logit of the standard mixing parameter, which grounds the proposed coordinate in a well-understood variance-stabilizing transform rather than an arbitrary rescaling. We use this coordinate to analyze coefficient paths and grouped-feature behavior on a controlled correlated-predictor simulation with known group structure, and we propose and empirically evaluate a tuning-grid design in $(T,z)$ space against the standard $(\alpha,\rho)$ grid on a real dataset. The ratio path renders the classical grouping effect, including the correct elimination of a correlated but null predictor block, as an explicit function of $z$; the tuning-grid comparison confirms predictive parity between the two grids (as required, since they search the same bijective family of models) and finds modest, dataset-dependent evidence of broader coverage of qualitatively distinct regularization regimes. The ratio/log-ratio view is therefore not a new estimator -- the fitted-model family is identical to standard Elastic Net -- but an interpretive reparameterization, grounded in the exact identity $z=\operatorname{logit}(\rho)$, that makes the sparsity/shrinkage balance easier to visualize, tune, and communicate.
+
+\keywords{Elastic Net \and Lasso \and Ridge regression \and Regularization paths \and Penalized regression \and Variable selection \and Grouped predictors}
+\end{abstract}
+
+\section{Introduction}
+
+Linear regression remains one of the most common modeling tools in statistics and machine learning because it provides a direct relationship between predictors and a response variable. However, ordinary least squares can become unstable when the predictors are highly correlated, when the design matrix is close to singular, or when the number of variables is large compared with the number of observations. In such settings, small changes in the data may lead to large changes in the estimated coefficients. This instability affects prediction, but it also affects interpretation, since the coefficients may no longer give a reliable description of the underlying relationship between the variables.
+
+Regularization addresses this difficulty by adding a penalty term to the empirical loss. The role of the penalty is to control model complexity and to impose a preferred structure on the estimated coefficients. Ridge regression uses an $\ell_2$ penalty and is mainly associated with continuous shrinkage and numerical stability. The Lasso uses an $\ell_1$ penalty and is mainly associated with sparsity and variable selection. Elastic Net combines both penalties, making it useful when the analyst wants a model that is sparse enough to interpret but also stable in the presence of correlated predictors.
+
+The standard Elastic Net formulation usually separates the tuning problem into an overall regularization strength and a mixing parameter. The overall strength determines how strongly the model is penalized, while the mixing parameter determines how much of the penalty behaves like ridge regression and how much behaves like the Lasso. This representation is effective and widely used, but it can hide a simple interpretive question: how dominant is the sparsity-inducing penalty compared with the shrinkage-inducing penalty?
+
+This paper revisits Elastic Net from that perspective. Instead of focusing only on the usual mixing parameter, the paper considers the ratio
+\[
+B=\frac{\lambda_1}{\lambda_2},
+\]
+which directly compares the strength of the $\ell_1$ penalty with the strength of the $\ell_2$ penalty. A small value of $B$ indicates a more ridge-like regime, while a large value of $B$ indicates a more Lasso-like regime. The log-ratio
+\[
+z=\log(B)
+\]
+then provides a symmetric and unconstrained scale for interpretation and tuning. Negative values of $z$ correspond to shrinkage-dominant regularization, positive values correspond to sparsity-dominant regularization, and $z=0$ corresponds to equal penalty coefficients. As Section~\ref{sec:formulation} shows, $z$ is exactly the logit of the conventional mixing parameter, so this reparameterization amounts to tuning Elastic Net in log-odds space for the sparsity/shrinkage balance.
+
+The contribution of this paper is therefore interpretive rather than algorithmic. The underlying estimator remains the standard Elastic Net, and the map between $(\lambda_1,\lambda_2)$ and $(B,z)$ is a bijection at fixed total penalty, so the fitted-model family is unchanged. What changes is the coordinate system used to explain, visualize, and tune the balance between sparsity and shrinkage. We substantiate this claim in three ways. First, we derive the exact bijection between the ratio coordinates and the standard software parameterization (Section~\ref{sec:formulation}). Second, we use a controlled simulation with known correlated predictor groups to show, quantitatively, how the ratio path traces the transition from group-preserving shrinkage to sparse thresholding (Sections~\ref{sec:ratiopath}--\ref{sec:grouping}). Third, we propose a tuning-grid design in $(T,z)$ space and compare it against the standard $(\alpha,\rho)$ grid on a real dataset, reporting predictive parity and a precisely quantified -- and, as it turns out, modest and mixed -- coverage difference, rather than an unsubstantiated interpretability claim (Sections~\ref{sec:tuning}--\ref{sec:validation}).
+
+\section{Literature Review}
+\label{sec:litreview}
+
+Penalized regression methods were developed to improve estimation when ordinary least squares becomes unstable. Ridge regression is one of the earliest and most influential responses to this problem. Hoerl and Kennard introduced ridge regression as a biased estimation method for nonorthogonal problems \cite{hoerl1970ridge}. By adding an $\ell_2$ penalty to the least-squares objective, ridge regression shrinks coefficients toward zero and reduces variance in multicollinear settings. This makes the fitted model more stable, especially when predictors carry overlapping information. The limitation is that ridge regression usually keeps all predictors in the model, so it does not directly perform variable selection.
+
+The Lasso, introduced by Tibshirani, provided a different form of regularization by using an $\ell_1$ penalty \cite{tibshirani1996lasso}. The important property of the Lasso is that it can set coefficients exactly equal to zero. As a result, it performs estimation and variable selection simultaneously. This made the Lasso a central method in high-dimensional statistics because it gives models that are easier to interpret. Nevertheless, the Lasso can be unstable when predictors are highly correlated. In such cases, it may select one predictor from a correlated group and remove the others, even if several variables contain similar information.
+
+Elastic Net was proposed by Zou and Hastie to combine the strengths of ridge regression and the Lasso \cite{zou2005elasticnet}. The method uses both $\ell_1$ and $\ell_2$ penalties, allowing the estimator to produce sparse models while improving stability under correlated predictors. One of its key motivations is the grouping effect, where highly correlated variables are more likely to be retained together than under the pure Lasso. This makes Elastic Net especially relevant in domains such as genomics, text modeling, signal processing, and other high-dimensional problems where predictors often appear in correlated clusters.
+
+A related line of work studies regularization paths. Efron, Hastie, Johnstone, and Tibshirani introduced Least Angle Regression, which provides an efficient way to compute Lasso solution paths \cite{efron2004lars}. Their work helped shift attention from a single fitted model to the movement of coefficients as the tuning parameter changes. Friedman, Hastie, and Tibshirani later developed efficient coordinate descent algorithms for regularized generalized linear models \cite{friedman2010glmnet}. This work made Lasso and Elastic Net practical for large-scale applications and established grid-based tuning as a standard workflow. Rosset and Zhu studied piecewise linear regularized solution paths \cite{rosset2007piecewise}, while Tibshirani and Taylor extended path analysis to the generalized Lasso \cite{tibshirani2011generalized}. Together, these works show that the path of an estimator can be as informative as the final selected model.
+
+The ratio-based view proposed in this paper is closely connected to this path literature. Traditional regularization paths usually vary the total strength of the penalty. The ratio path instead studies how the fitted coefficients change when the total regularization level is fixed and the balance between the $\ell_1$ and $\ell_2$ penalties is varied. In this sense, the ratio path separates two questions that are often mixed together: how much regularization is applied, and what type of regularization is dominant.
+
+Grouped and correlated predictors are another important part of the literature. Elastic Net was originally motivated by the observation that the Lasso can behave poorly when predictors are strongly correlated \cite{zou2005elasticnet}. Yuan and Lin introduced the group Lasso to perform selection at the level of predefined groups of variables \cite{yuan2006group}. Simon, Friedman, Hastie, and Tibshirani later proposed the sparse-group Lasso, which combines group-level selection with within-group sparsity \cite{simon2013sparsegroup}. These methods differ from Elastic Net, but they share the same broader motivation: variable selection should sometimes respect structure among predictors. The ratio parameter $B$ offers a simple way to discuss this structure inside the standard Elastic Net. Smaller values of $B$ emphasize quadratic shrinkage and support group-preserving behavior, while larger values emphasize sparse thresholding and support stronger variable elimination.
+
+Theoretical work on variable selection also clarifies the limits of sparse regularization. Zou introduced the adaptive Lasso and showed how data-dependent penalty weights can improve selection behavior and lead to oracle properties under suitable conditions \cite{zou2006adaptive}. Zhao and Yu studied model selection consistency of the Lasso and showed that correct support recovery depends strongly on assumptions about the design matrix \cite{zhao2006model}. Meinshausen and Buehlmann demonstrated the use of the Lasso in high-dimensional graph and variable selection problems \cite{meinshausen2006high}. Fan and Li studied nonconcave penalized likelihood and emphasized that the shape of the penalty affects bias, sparsity, and oracle behavior \cite{fan2001variable}. These studies are important because they show that sparse estimation is not only a computational issue; it also depends on the interaction between the penalty, the design structure, and the tuning procedure.
+
+Stability is another essential concern. A selected model may be accurate in prediction but unstable in terms of the variables it selects. Meinshausen and Buehlmann proposed stability selection as a way to evaluate how reliably variables are selected across subsamples of the data \cite{meinshausen2010stability}. This idea is relevant to the ratio view because coefficients and selected supports may change as the model moves from ridge-like to Lasso-like behavior. A variable that remains active across a wide range of ratio values is more stable than a variable that appears only under one narrow penalty balance. Thus, ratio-path analysis can complement the general philosophy of stability-aware model interpretation.
+
+Hyperparameter tuning is the practical setting in which these ideas meet. In standard Elastic Net implementations, the analyst usually tunes an overall penalty strength and a mixing parameter. Friedman, Hastie, and Tibshirani showed how this can be done efficiently through coordinate descent and regularization-path computation \cite{friedman2010glmnet}. However, the usual mixing parameter lies in a bounded interval, which is convenient for computation but not always the clearest scale for interpretation. The log-ratio $z=\log(\lambda_1/\lambda_2)$ provides an alternative coordinate that is centered at the balanced case and extends over the real line. Equal steps in $z$ correspond to multiplicative changes in relative penalty dominance, which can make tuning grids easier to explain.
+
+A broader perspective on regularization and feature weighting is provided by Grandvalet and Canu, who studied adaptive scaling for feature selection in support vector machines \cite{grandvalet2002adaptive}. Although their setting differs from Elastic Net regression, the paper supports the idea that the way regularization parameters are represented can influence how users understand feature selection. A parameterization is not only a mathematical detail; it also shapes the interpretation of the modeling procedure.
+
+Overall, the reviewed literature shows that Elastic Net is best understood as a bridge between two modeling goals: sparse selection and stable shrinkage. Ridge regression provides stability, the Lasso provides sparsity, and Elastic Net combines both. Regularization-path methods provide tools for understanding how coefficients evolve, while grouped-selection and stability-selection methods show why structure and robustness matter. The gap addressed by the present paper is that the standard Elastic Net mixing parameter does not always express the relative dominance of the two penalties in the most direct way. The ratio $B=\lambda_1/\lambda_2$ and the log-ratio $z=\log(B)$ preserve the standard estimator while giving a clearer language for explaining model behavior, especially in coefficient-path analysis, correlated-feature settings, and practical hyperparameter tuning. Sections~\ref{sec:formulation}--\ref{sec:validation} develop this view formally and test it empirically.
+
+\section{Mathematical Formulation}
+\label{sec:formulation}
+
+This section fixes notation, derives the bijection between the ratio coordinates and the standard software parameterization, and states the identity that grounds the interpretability claim.
+
+\subsection{Objective and notation}
+
+For a response $y\in\mathbb{R}^n$, design matrix $X\in\mathbb{R}^{n\times p}$, and coefficient vector $\beta\in\mathbb{R}^p$, the Elastic Net estimator is
+\[
+\hat\beta(\lambda_1,\lambda_2)=\arg\min_{\beta}\ \frac{1}{2n}\lVert y-X\beta\rVert_2^2+\lambda_1\lVert\beta\rVert_1+\frac{\lambda_2}{2}\lVert\beta\rVert_2^2,
+\qquad \lambda_1,\lambda_2\ge 0,
+\]
+where $\lambda_1$ scales the $\ell_1$ (sparsity-inducing) penalty and $\lambda_2$ scales the $\ell_2$ (shrinkage-inducing) penalty. This is the convention used by \texttt{glmnet} \cite{friedman2010glmnet} and by scikit-learn's \texttt{ElasticNet} \cite{pedregosa2011scikit}, which we use for all experiments in Sections~\ref{sec:ratiopath}--\ref{sec:validation}, so the derivation below maps exactly onto the software both readers and the authors used.
+
+\subsection{The ratio, the total penalty, and the standard mixing parameter}
+
+Define the total penalty $T=\lambda_1+\lambda_2$ and the ratio $B=\lambda_1/\lambda_2$, with log-ratio $z=\log(B)$. Software implementations instead expose $\alpha$ (overall strength) and $\rho\in[0,1]$ (\texttt{l1\_ratio}, the mixing parameter), related to $(\lambda_1,\lambda_2)$ by $\lambda_1=\alpha\rho$ and $\lambda_2=\alpha(1-\rho)$. Substituting gives the exact bijection used throughout this paper:
+\[
+T=\alpha, \qquad B=\frac{\rho}{1-\rho}, \qquad z=\log\!\left(\frac{\rho}{1-\rho}\right)=\operatorname{logit}(\rho),
+\]
+with inverse
+\[
+\alpha=T, \qquad \rho=\frac{1}{1+e^{-z}}=\operatorname{sigmoid}(z).
+\]
+Because $\rho\mapsto\operatorname{logit}(\rho)$ is a strictly increasing bijection from $(0,1)$ to $\mathbb{R}$, the map $(\alpha,\rho)\leftrightarrow(T,z)$ is a bijection on $\{\alpha>0,\ 0<\rho<1\}\leftrightarrow\{T>0,\ z\in\mathbb{R}\}$: every fitted model reachable through $(\alpha,\rho)$ is reachable through exactly one $(T,z)$, and vice versa. Consequently $\hat\beta(T,z)$, viewed as a function of $z$ at fixed $T$, traces the \emph{same} one-dimensional family of fitted models as the standard mixing path $\hat\beta(\alpha,\rho)$ at fixed $\alpha$ -- the ratio path is a reparameterization of an existing path, not a new one. We verify this bijection numerically in Section~\ref{sec:validation}.
+
+\begin{proposition}[Ratio-to-logit identity]
+\label{prop:logit}
+Under the convention above, $z=\log(\lambda_1/\lambda_2)=\operatorname{logit}(\rho)$.
+\end{proposition}
+\begin{proof}
+$B=\lambda_1/\lambda_2=(\alpha\rho)/(\alpha(1-\rho))=\rho/(1-\rho)$, and $\log(\rho/(1-\rho))$ is the logit function of $\rho$ by definition.
+\end{proof}
+
+Proposition~\ref{prop:logit} is the technical spine of the paper's interpretability claim: tuning Elastic Net in $z$ is tuning the mixing proportion $\rho$ on the logit (log-odds) scale. This is not an arbitrary rescaling. The logit map is the standard variance-stabilizing, symmetrizing transform for a parameter confined to $(0,1)$: it is unbounded, it is symmetric about the balanced point ($\rho=1/2\Leftrightarrow z=0$), and equal steps in $z$ correspond to equal multiplicative changes in the odds $\rho/(1-\rho)$ rather than equal absolute changes in $\rho$. The same rationale motivates logit-scale parameterizations elsewhere in statistics (e.g., logistic regression, log-odds priors for the mixing weight of finite mixtures). Near $\rho=0$ or $\rho=1$, a fixed absolute step in $\rho$ corresponds to a very large or very small step in $B$, so a uniform grid in $\rho$ under- or over-samples the extremes relative to a uniform grid in $z$; we test whether this translates into a practical tuning-grid advantage in Section~\ref{sec:tuning}.
+
+\subsection{Limiting behavior}
+
+As $z\to-\infty$, $\rho\to0$ and $\hat\beta(T,z)$ approaches the ridge solution at penalty $T$; as $z\to+\infty$, $\rho\to1$ and $\hat\beta(T,z)$ approaches the Lasso solution at penalty $T$. The point $z=0$ ($\rho=1/2$, $\lambda_1=\lambda_2$) is the balanced case; it does not coincide with the ``naive'' Elastic Net of Zou and Hastie \cite{zou2005elasticnet}, which refers to the un-rescaled estimator at any fixed $\rho$, not specifically $\rho=1/2$. We use $z=0$ only as a natural symmetric reference point for the coordinate system, not as a claim about the naive estimator.
+
+\section{Ratio-Path Analysis}
+\label{sec:ratiopath}
+
+\textbf{Claim.} At a fixed total penalty $T$, sweeping $z$ traces an interpretable path in which the model moves continuously from ridge-like, group-preserving shrinkage toward Lasso-like, sparse selection.
+
+\textbf{Design.} We construct a controlled simulation with $n=200$ observations and $p=30$ standardized predictors: three blocks of 5 correlated predictors each, generated from a shared per-block latent factor plus independent noise (realized within-block correlation $0.866$--$0.890$), plus 15 independent noise features. True coefficients are $\beta=2$ for every member of Group~1, $\beta=-1$ for every member of Group~2, and $\beta=0$ for Group~3 and all 15 noise features (Group~3 is a correlated block with \emph{no} signal, included to test whether correlation alone -- without true effect -- produces spurious retention). The response is $y=X\beta+\varepsilon$, $\varepsilon\sim\mathcal N(0,1)$. We select $T$ once, by 5-fold cross-validation at the balanced point $\rho=1/2$ (giving $T=0.0791$), and hold it fixed while sweeping $z\in[-6,6]$; this isolates the effect of the ratio coordinate from the effect of overall penalty strength. All models are fit with scikit-learn's \texttt{ElasticNet} \cite{pedregosa2011scikit}.
+
+\textbf{Result.} Figure~\ref{fig:coefpaths} shows the full coefficient path. Within each signal group the five coefficients move together and stay close to their shared true value across most of the range, with visible fanning out only as $z$ increases past~0. Figure~\ref{fig:supportgroup} (top) shows the number of active (nonzero) predictors decreasing monotonically from 30 at $z=-6$ to 23 at $z=0$ to 16 at $z=6$, crossing 20 active predictors at $z\approx1.0$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{elasticnet_figures/ratio_path_coefficients.png}
+\caption{Coefficient paths versus the log-ratio $z$ at fixed total penalty $T=0.0791$. Group~1 (red, true $\beta=2$) and Group~2 (blue, true $\beta=-1$) move together; the null group and noise features (gray) stay near zero throughout.}
+\label{fig:coefpaths}
+\end{figure}
+
+\textbf{Interpretation.} The path behaves as the formulation in Section~\ref{sec:formulation} predicts: it is monotone in overall sparsity (support size never increases as $z$ increases) and it gives an analyst a single, oriented axis on which to read off where a given model sits between ridge-like and Lasso-like behavior, rather than having to reason about a bounded mixing parameter whose extremes are compressed. The magnitude of within-group fanning at this correlation level ($\approx0.87$) and penalty strength ($T=0.0791$) is modest, which we quantify directly in Section~\ref{sec:grouping} rather than characterizing qualitatively.
+
+\section{Grouped-Feature Interpretation}
+\label{sec:grouping}
+
+\textbf{Claim.} The ratio path makes the classical Elastic Net grouping effect \cite{zou2005elasticnet} -- correlated predictors are retained or dropped together under ridge-like penalties but can be arbitrarily separated under Lasso-like penalties -- visible as an explicit, quantified function of $z$, including the important negative case of a correlated but null (no true signal) group.
+
+\textbf{Evidence.} Figure~\ref{fig:supportgroup} (bottom) plots, for each block, the standard deviation of the five within-block coefficients as a function of $z$, evaluated at $z=-6,0,6$. For the two signal groups this dispersion increases monotonically with $z$ at closely comparable rates (Group~1: $0.078\to0.099\to0.132$; Group~2: $0.082\to0.098\to0.142$), consistent with a slow transition from tied, group-preserving coefficients toward within-group differentiation as the $\ell_1$ penalty gains relative weight. The more striking result is for Group~3, the correlated \emph{null} group: its within-group dispersion falls from $0.111$ at $z=-6$ to $0.015$ at $z=0$ to \emph{exactly} $0.0$ at $z=6$, and the number of its members with nonzero coefficients falls from 5 (all retained, all small, under ridge-like shrinkage at $z=-6$) to 1 at $z=0$ to 0 at $z=6$ -- the null group is fully and correctly eliminated once the sparsity-inducing penalty dominates.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.78\linewidth]{elasticnet_figures/ratio_path_support_and_grouping.png}
+\caption{Top: number of active predictors (of 30) versus $z$. Bottom: within-group coefficient standard deviation versus $z$ for the two signal groups and the correlated null group.}
+\label{fig:supportgroup}
+\end{figure}
+
+\textbf{Interpretation.} This result gives the grouping-effect discussion in Section~\ref{sec:litreview} concrete, falsifiable content instead of a qualitative gloss: correlation alone, without true signal, does not protect a predictor block from elimination once $z$ is large enough, while correlation \emph{with} true shared signal is retained (at reduced but nonzero dispersion) across the whole range we tested. Reading this transition off a single $z$-indexed plot is the concrete interpretive benefit claimed in the Introduction; we did not find that the within-group dispersion of the two \emph{signal} groups grows dramatically over $z\in[-6,6]$ at this correlation and penalty level, and we report that directly rather than the stronger effect we anticipated, since a more extreme correlation (Zou and Hastie's original illustration uses near-perfect correlation \cite{zou2005elasticnet}) or a larger $T$ would likely produce sharper separation. This is a scope limitation, not a claim we make without evidence (see Section~\ref{sec:discussion}).
+
+\section{Tuning Framework}
+\label{sec:tuning}
+
+\textbf{Claim.} Because $z=\operatorname{logit}(\rho)$ (Proposition~\ref{prop:logit}), a grid uniform in $z$ samples the sparsity/shrinkage balance more evenly across qualitatively distinct regimes, for a fixed number of grid points, than the conventional grid uniform in $\rho$.
+
+\textbf{Design.} Since $(\alpha,\rho)\leftrightarrow(T,z)$ is a bijection at fixed $T=\alpha$ (Section~\ref{sec:formulation}), any predictive-performance difference between grids of equal size must vanish in expectation -- both designs search the same underlying model family. We therefore evaluate two things separately: (i) a sanity check that cross-validated predictive performance is indeed statistically indistinguishable between the two designs, and (ii) a coverage metric -- the number of distinct support sizes (active-feature counts) realized across the grid, and their standard deviation -- as the concrete, falsifiable version of the "easier to explore extreme regimes" claim. We use scikit-learn's \texttt{diabetes} dataset (442 observations, 10 standardized clinical predictors; the same dataset introduced for Lasso path analysis by Efron et al. \cite{efron2004lars}), a $7\times7$ standard grid (log-spaced $\alpha$, uniform $\rho\in[0.02,0.98]$) and a $7\times7$ proposed grid (the same log-spaced $\alpha=T$, uniform $z\in[-4,4]$ mapped to $\rho$ via the sigmoid), and 5-fold cross-validation.
+
+\textbf{Result.} The two grids' best cross-validated mean squared errors are effectively identical: $2971.93$ (standard, at $\rho=0.980$) versus $2971.96$ (proposed, at $z=3.892\Rightarrow\rho=0.982$) -- a relative difference of $0.001\%$, as expected under the bijection. For coverage, the evidence is mixed rather than uniformly favorable to the proposed grid. At the single row of the grid corresponding to the cross-validation-optimal $T$ (Figure~\ref{fig:coverage}), the two designs realize the \emph{same} 3 distinct support sizes ($\{8,9,10\}$ out of 10 features) with identical dispersion (std $=0.728$ for both). Averaged over all 7 values of $T$, the standard grid realizes slightly more distinct support sizes per row on average ($3.00$ vs.\ $2.71$). Pooling all 49 grid points per design, however, the proposed grid realizes more distinct support sizes overall (7 vs.\ 6, out of 11 possible values from 0 to 10) with higher total dispersion (std $1.86$ vs.\ $1.64$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{elasticnet_figures/tuning_grid_coverage.png}
+\caption{Active-feature count at each of 7 grid points, standard ($\rho$-uniform) vs.\ proposed ($z$-uniform) grid, at the cross-validation-optimal total penalty $T$ on the diabetes dataset.}
+\label{fig:coverage}
+\end{figure}
+
+\textbf{Interpretation.} The predictive-parity result is a required sanity check, not a contribution: it confirms the reparameterization changes nothing about what the estimator can fit. The coverage result does not support a strong, general claim that the $z$-uniform grid dominates the $\rho$-uniform grid on this dataset: it is slightly worse row-by-row on average, and only modestly better in aggregate. We attribute this to the diabetes dataset's small size ($p=10$) and only moderate predictor correlation, which leaves little room for the logit-scale advantage argued in Section~\ref{sec:formulation} to manifest sharply; the argument for $z$-uniform grids is, on this evidence, primarily an analytic one (equal steps in $z$ are equal steps in log-odds, which is not true of $\rho$) rather than an empirically dominant one on every dataset. We report this honestly rather than selecting the framing or dataset that flatters the proposed grid, and we flag it explicitly as a limitation in Section~\ref{sec:discussion}.
+
+\section{Empirical Validation}
+\label{sec:validation}
+
+\textbf{Claim.} The $(T,z)$ and $(\alpha,\rho)$ parameterizations are numerically interchangeable: converting a fitted model's parameters from one coordinate system to the other and back reproduces the identical fitted coefficients, confirming Section~\ref{sec:formulation}'s bijection empirically and not just algebraically.
+
+\textbf{Evidence.} Using the cross-validation-optimal standard-grid point from Section~\ref{sec:tuning} ($\alpha^\star=0.5623$, $\rho^\star=0.980$), we compute $T=\alpha^\star=0.5623$, $z=\operatorname{logit}(\rho^\star)=3.892$, convert back to $\alpha_{\text{rt}}=T=0.5623$, $\rho_{\text{rt}}=\operatorname{sigmoid}(z)=0.980$, and refit. The maximum absolute difference between the two fitted coefficient vectors is $0.0$ to floating-point precision.
+
+Table~\ref{tab:coefs} reports the final model's coefficients on the diabetes dataset, together with both parameterizations of its penalty.
+
+\begin{table}[t]
+\centering
+\caption{Final Elastic Net fit on the diabetes dataset ($\alpha^\star=0.5623$, $\rho^\star=0.980$; equivalently $T=0.5623$, $z=3.892$).}
+\label{tab:coefs}
+\begin{tabular}{lrlr}
+\toprule
+Feature & Coefficient & Feature & Coefficient \\
+\midrule
+age & $0.000$ & s2 & $0.000$ \\
+sex & $-10.045$ & s3 & $-8.850$ \\
+bmi & $24.731$ & s4 & $2.852$ \\
+bp & $14.523$ & s5 & $24.467$ \\
+s1 & $-7.065$ & s6 & $2.996$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Interpretation.} The exact round-trip agreement is the empirical confirmation that $(T,z)$ is a faithful reparameterization and not an approximation: nothing about the fitted model changes, only the coordinates in which the analyst reasons about and searches over the penalty. At $\rho^\star=0.980$ ($z^\star=3.89$), this dataset's cross-validated optimum sits close to the pure-Lasso end of the range, which is itself informative in the ratio coordinate: it says the predictors carry comparatively little of the collinearity structure that would favor a more ridge-like solution, consistent with \texttt{age} and \texttt{s2} being zeroed out entirely.
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\textbf{What this paper does not claim.} The ratio/log-ratio view is a bijective reparameterization of the standard Elastic Net penalty (Section~\ref{sec:formulation}). It does not change the estimator, the optimization problem, or the set of models reachable by cross-validation, and we do not claim -- and Section~\ref{sec:tuning} does not show -- any improvement in predictive accuracy over standard Elastic Net at matched grid size. Any apparent predictive difference between the two grids in Section~\ref{sec:tuning} is attributable to the specific finite grid points sampled, not to a different estimator; the round-trip check in Section~\ref{sec:validation} confirms the two coordinate systems fit identical models when converted correctly.
+
+\textbf{What this paper does claim, and the evidence for each claim.} (1) $z=\operatorname{logit}(\rho)$ is an exact identity (Proposition~\ref{prop:logit}), not an approximation or a stylistic choice, so working in $z$ has the same formal justification as working in log-odds anywhere else in statistics. (2) On a controlled simulation with known group structure, the ratio path makes the transition from group-preserving shrinkage to sparse selection an explicit, quantified function of a single coordinate, including the practically important case of correctly eliminating a correlated but null predictor block (Section~\ref{sec:grouping}) -- though the magnitude of within-group divergence for true-signal groups was modest at the correlation level we tested, and we report this rather than a stronger effect we did not observe. (3) On one small, real, low-dimensional dataset, a $z$-uniform tuning grid gave mixed evidence of broader coverage of qualitatively distinct regularization regimes relative to a $\rho$-uniform grid of the same size: a slight aggregate advantage (Section~\ref{sec:tuning}), not a dominant one.
+
+\textbf{Scope limitations.} All empirical evidence in this paper comes from one synthetic simulation ($p=30$, three known groups) and one real dataset ($p=10$, low-dimensional, moderate correlation). We have not tested the tuning-grid coverage claim on high-dimensional or more strongly collinear data (e.g., genomics-scale designs), where the logit-scale argument of Section~\ref{sec:formulation} may matter more, or less, than it did here; this is the most direct next step for follow-up work. The grouping-effect simulation used a single correlation level ($\approx0.87$) and a single cross-validated $T$; both were held fixed by design to isolate the effect of $z$, but this means we have not characterized how the transition sharpness in Figure~\ref{fig:supportgroup} depends on either quantity.
+
+\textbf{Novelty.} We are not aware of prior work proposing this exact $(T,z)$ reparameterization of Elastic Net, based on the literature reviewed in Section~\ref{sec:litreview}, and Proposition~\ref{prop:logit} does not appear to be stated explicitly in that literature. We were unable to run a live, up-to-date literature search while preparing this manuscript, so we flag this as an explicit item for the authors to verify against Google Scholar and Semantic Scholar before submission, rather than asserting novelty we could not independently confirm.
+
+\section{Conclusion}
+
+This paper gives Elastic Net's sparsity/shrinkage balance an alternative, unbounded coordinate $z=\log(\lambda_1/\lambda_2)$, and shows that $z$ is exactly the logit of the standard mixing parameter $\rho$ -- a precise identity, not a qualitative analogy, that connects the proposal to the well-established rationale for logit-scale parameterizations of bounded quantities. Building on this identity, we derived the exact bijection between the ratio coordinates and the software-standard $(\alpha,\rho)$ parameterization, used a controlled simulation to show that the ratio path renders the classical grouping effect -- including the correct elimination of a correlated but null predictor block -- as an explicit function of $z$, and evaluated a $(T,z)$-uniform tuning grid against the standard $(\alpha,\rho)$-uniform grid on a real dataset, finding predictive parity (as required by the bijection) and mixed, modest evidence of improved regime coverage. The estimator itself is unchanged: every claim in this paper is about how the sparsity/shrinkage balance is coordinatized, explained, and searched, not about a new algorithm. We see the most promising next steps as testing the tuning-grid coverage claim on higher-dimensional, more strongly collinear data, and characterizing how the sharpness of the grouping-effect transition depends on correlation strength and total penalty.
+
+\begin{thebibliography}{16}
+
+\bibitem{hoerl1970ridge}
+Hoerl, A.E., Kennard, R.W.: Ridge regression: Biased estimation for nonorthogonal problems. Technometrics 12(1), 55--67 (1970)
+
+\bibitem{tibshirani1996lasso}
+Tibshirani, R.: Regression shrinkage and selection via the Lasso. Journal of the Royal Statistical Society: Series B 58(1), 267--288 (1996)
+
+\bibitem{zou2005elasticnet}
+Zou, H., Hastie, T.: Regularization and variable selection via the Elastic Net. Journal of the Royal Statistical Society: Series B 67(2), 301--320 (2005)
+
+\bibitem{efron2004lars}
+Efron, B., Hastie, T., Johnstone, I., Tibshirani, R.: Least angle regression. The Annals of Statistics 32(2), 407--499 (2004)
+
+\bibitem{friedman2010glmnet}
+Friedman, J., Hastie, T., Tibshirani, R.: Regularization paths for generalized linear models via coordinate descent. Journal of Statistical Software 33(1), 1--22 (2010)
+
+\bibitem{rosset2007piecewise}
+Rosset, S., Zhu, J.: Piecewise linear regularized solution paths. The Annals of Statistics 35(3), 1012--1030 (2007)
+
+\bibitem{tibshirani2011generalized}
+Tibshirani, R.J., Taylor, J.: The solution path of the generalized Lasso. The Annals of Statistics 39(3), 1335--1371 (2011)
+
+\bibitem{yuan2006group}
+Yuan, M., Lin, Y.: Model selection and estimation in regression with grouped variables. Journal of the Royal Statistical Society: Series B 68(1), 49--67 (2006)
+
+\bibitem{simon2013sparsegroup}
+Simon, N., Friedman, J., Hastie, T., Tibshirani, R.: A sparse-group Lasso. Journal of Computational and Graphical Statistics 22(2), 231--245 (2013)
+
+\bibitem{zou2006adaptive}
+Zou, H.: The adaptive Lasso and its oracle properties. Journal of the American Statistical Association 101(476), 1418--1429 (2006)
+
+\bibitem{zhao2006model}
+Zhao, P., Yu, B.: On model selection consistency of Lasso. Journal of Machine Learning Research 7, 2541--2563 (2006)
+
+\bibitem{meinshausen2006high}
+Meinshausen, N., Buehlmann, P.: High-dimensional graphs and variable selection with the Lasso. The Annals of Statistics 34(3), 1436--1462 (2006)
+
+\bibitem{meinshausen2010stability}
+Meinshausen, N., Buehlmann, P.: Stability selection. Journal of the Royal Statistical Society: Series B 72(4), 417--473 (2010)
+
+\bibitem{fan2001variable}
+Fan, J., Li, R.: Variable selection via nonconcave penalized likelihood and its oracle properties. Journal of the American Statistical Association 96(456), 1348--1360 (2001)
+
+\bibitem{grandvalet2002adaptive}
+Grandvalet, Y., Canu, S.: Adaptive scaling for feature selection in SVMs. In: Advances in Neural Information Processing Systems, vol. 15 (2002)
+
+\bibitem{pedregosa2011scikit}
+Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M., Duchesnay, E.: Scikit-learn: Machine learning in Python. Journal of Machine Learning Research 12, 2825--2830 (2011)
+
+\end{thebibliography}
+
+\end{document}
