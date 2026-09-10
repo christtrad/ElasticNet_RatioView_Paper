@@ -27,6 +27,45 @@ FIGDIR = "elasticnet_figures"
 RESULTS = {}
 
 # ----------------------------------------------------------------------
+# Shared figure style -- serif to match the manuscript body text, muted
+# recessive chrome, and a fixed categorical palette validated for color-
+# vision-deficiency safety (the Group 1/Group 2 red/blue pair: worst-case
+# CVD delta-E 21.6 and normal-vision delta-E 32.3, both well above the
+# 8/15 targets; validated with the dataviz skill's validate_palette.js).
+# ----------------------------------------------------------------------
+plt.rcParams.update(
+    {
+        "savefig.dpi": 300,
+        "font.family": "serif",
+        "font.serif": ["DejaVu Serif"],
+        "mathtext.fontset": "dejavuserif",
+        "font.size": 10,
+        "axes.titlesize": 10.5,
+        "axes.labelsize": 10,
+        "xtick.labelsize": 9,
+        "ytick.labelsize": 9,
+        "legend.fontsize": 8.5,
+        "legend.frameon": False,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.edgecolor": "#c3c2b7",
+        "axes.linewidth": 0.8,
+        "axes.axisbelow": True,
+        "xtick.color": "#52514e",
+        "ytick.color": "#52514e",
+        "text.color": "#0b0b0b",
+        "axes.labelcolor": "#0b0b0b",
+    }
+)
+
+COLOR_G1 = "#e34948"  # Group 1 (true beta = +2)
+COLOR_G2 = "#2a78d6"  # Group 2 (true beta = -1)
+COLOR_NULL = "#898781"  # Group 3 (null) + noise features -- de-emphasized
+COLOR_STANDARD = "#898781"  # standard (rho-uniform) tuning grid -- baseline
+COLOR_PROPOSED = "#eb6834"  # proposed (z-uniform) tuning grid -- highlighted
+GRID_KW = dict(axis="y", color="#e1e0d9", linewidth=0.7, zorder=0)
+
+# ----------------------------------------------------------------------
 # Coordinate conversions (the bijection at the heart of the paper)
 # ----------------------------------------------------------------------
 
@@ -37,6 +76,23 @@ def sigmoid(z):
 
 def logit(rho):
     return np.log(rho / (1.0 - rho))
+
+
+def add_rho_axis(ax):
+    """Secondary top x-axis translating z back to the standard rho=l1_ratio,
+    so the ratio-path figures visibly connect to the software-standard
+    parameterization rather than requiring the reader to convert mentally."""
+    sec = ax.secondary_xaxis("top", functions=(sigmoid, logit))
+    rho_ticks = [0.01, 0.1, 0.5, 0.9, 0.99]
+    sec.set_xticks(rho_ticks)
+    sec.set_xticklabels([f"{r:g}" for r in rho_ticks])
+    sec.set_xlabel(
+        r"$\rho$ (standard l1_ratio)", fontsize=8.5, color="#52514e", labelpad=6
+    )
+    sec.tick_params(labelsize=8, colors="#52514e")
+    for spine in sec.spines.values():
+        spine.set_color("#c3c2b7")
+    return sec
 
 
 def Tz_to_alpha_rho(T, z):
@@ -156,65 +212,118 @@ def study_a():
 
     # Figure 1: coefficient paths vs z
     fig, ax = plt.subplots(figsize=(6.0, 4.0))
-    colors = {"g1": "#c0392b", "g2": "#2166ac", "noise": "#999999"}
+    ax.grid(**GRID_KW)
+    ax.axvline(0, color="#52514e", lw=0.9, ls=(0, (4, 3)), zorder=1)
+    for j in range(10, p_total):
+        ax.plot(
+            z_grid,
+            coefs[:, j],
+            color=COLOR_NULL,
+            lw=0.8,
+            alpha=0.55,
+            zorder=2,
+            label="Null group + noise ($\\beta=0$)" if j == 10 else None,
+        )
     for j in range(5):
         ax.plot(
             z_grid,
             coefs[:, j],
-            color=colors["g1"],
-            lw=1.3,
+            color=COLOR_G1,
+            lw=1.6,
+            solid_capstyle="round",
+            zorder=3,
             label="Group 1 ($\\beta=2$)" if j == 0 else None,
         )
     for j in range(5, 10):
         ax.plot(
             z_grid,
             coefs[:, j],
-            color=colors["g2"],
-            lw=1.3,
+            color=COLOR_G2,
+            lw=1.6,
+            solid_capstyle="round",
+            zorder=3,
             label="Group 2 ($\\beta=-1$)" if j == 5 else None,
         )
-    for j in range(10, p_total):
-        ax.plot(
-            z_grid,
-            coefs[:, j],
-            color=colors["noise"],
-            lw=0.7,
-            alpha=0.6,
-            label="Null group + noise ($\\beta=0$)" if j == 10 else None,
-        )
-    ax.axvline(0, color="k", lw=0.6, ls=":")
+    ax.set_xlim(z_grid.min(), z_grid.max())
     ax.set_xlabel("$z=\\log(\\lambda_1/\\lambda_2)$")
     ax.set_ylabel("Fitted coefficient")
-    ax.set_title("Coefficient paths at fixed total penalty $T$")
-    ax.legend(fontsize=8, loc="center left")
+    add_rho_axis(ax)
+    handles, labels = ax.get_legend_handles_labels()
+    order = [1, 2, 0]  # Group 1, Group 2, Null+noise -- not draw order
+    ax.legend(
+        [handles[i] for i in order],
+        [labels[i] for i in order],
+        loc="center left",
+        handlelength=1.6,
+        labelspacing=0.4,
+    )
     fig.tight_layout()
-    fig.savefig(f"{FIGDIR}/ratio_path_coefficients.png", dpi=200)
+    fig.savefig(f"{FIGDIR}/ratio_path_coefficients.png")
     plt.close(fig)
 
     # Figure 2: support size and within-group dispersion vs z
-    fig, axes = plt.subplots(2, 1, figsize=(6.0, 5.2), sharex=True)
-    axes[0].plot(z_grid, support_size, color="k", lw=1.5)
+    fig, axes = plt.subplots(
+        2, 1, figsize=(6.0, 5.2), sharex=True, height_ratios=[1, 1.3]
+    )
+    for ax_i in axes:
+        ax_i.grid(**GRID_KW)
+        ax_i.axvspan(z_grid.min(), 0, color=COLOR_G2, alpha=0.05, zorder=0)
+        ax_i.axvspan(0, z_grid.max(), color=COLOR_G1, alpha=0.05, zorder=0)
+        ax_i.axvline(0, color="#52514e", lw=0.9, ls=(0, (4, 3)), zorder=1)
+    axes[0].plot(z_grid, support_size, color="#0b0b0b", lw=1.6, zorder=3)
     axes[0].set_ylabel("Active features (of 30)")
-    axes[0].axvline(0, color="k", lw=0.6, ls=":")
+    axes[0].text(
+        0.02,
+        0.90,
+        "ridge-like",
+        transform=axes[0].transAxes,
+        fontsize=8,
+        style="italic",
+        color="#52514e",
+        va="top",
+    )
+    axes[0].text(
+        0.98,
+        0.90,
+        "Lasso-like",
+        transform=axes[0].transAxes,
+        fontsize=8,
+        style="italic",
+        color="#52514e",
+        va="top",
+        ha="right",
+    )
+    add_rho_axis(axes[0])
     axes[1].plot(
-        z_grid, group_std[:, 0], color=colors["g1"], lw=1.5, label="Group 1 std"
+        z_grid,
+        group_std[:, 0],
+        color=COLOR_G1,
+        lw=1.6,
+        zorder=3,
+        label="Group 1 std.",
     )
     axes[1].plot(
-        z_grid, group_std[:, 1], color=colors["g2"], lw=1.5, label="Group 2 std"
+        z_grid,
+        group_std[:, 1],
+        color=COLOR_G2,
+        lw=1.6,
+        zorder=3,
+        label="Group 2 std.",
     )
     axes[1].plot(
         z_grid,
         group_std[:, 2],
-        color=colors["noise"],
-        lw=1.5,
-        label="Group 3 (null) std",
+        color=COLOR_NULL,
+        lw=1.6,
+        zorder=3,
+        label="Group 3 (null) std.",
     )
-    axes[1].axvline(0, color="k", lw=0.6, ls=":")
+    axes[1].set_xlim(z_grid.min(), z_grid.max())
     axes[1].set_xlabel("$z=\\log(\\lambda_1/\\lambda_2)$")
     axes[1].set_ylabel("Within-group coef. std.")
-    axes[1].legend(fontsize=8)
+    axes[1].legend(loc="upper left", handlelength=1.6, labelspacing=0.4)
     fig.tight_layout()
-    fig.savefig(f"{FIGDIR}/ratio_path_support_and_grouping.png", dpi=200)
+    fig.savefig(f"{FIGDIR}/ratio_path_support_and_grouping.png")
     plt.close(fig)
 
     print("=== Study A ===")
@@ -334,27 +443,43 @@ def study_b():
 
     # Figure 3: support-size coverage comparison at best T
     fig, ax = plt.subplots(figsize=(6.0, 3.6))
+    ax.grid(**GRID_KW)
     idx = np.arange(1, N + 1)
+    # Small symmetric x-offset keeps coincident points (both designs realize
+    # the same support size at several grid points) visible side by side
+    # instead of one marker silently occluding the other.
+    offset = 0.06
     ax.plot(
-        idx,
+        idx - offset,
         supp_std_at_Tbest,
-        "o-",
-        color="#2166ac",
+        marker="o",
+        markersize=6.5,
+        markeredgecolor="white",
+        markeredgewidth=0.8,
+        color=COLOR_STANDARD,
+        lw=1.6,
+        zorder=2,
         label="Standard grid (uniform $\\rho$)",
     )
     ax.plot(
-        idx,
+        idx + offset,
         supp_prop_at_Tbest,
-        "s-",
-        color="#c0392b",
+        marker="s",
+        markersize=6.5,
+        markeredgecolor="white",
+        markeredgewidth=0.8,
+        color=COLOR_PROPOSED,
+        lw=1.6,
+        zorder=3,
         label="Proposed grid (uniform $z$)",
     )
+    ax.set_xticks(idx)
+    ax.set_xlim(0.5, N + 0.5)
     ax.set_xlabel("Grid point index (same $T$, $N=7$ points)")
     ax.set_ylabel("Active features (of 10)")
-    ax.set_title("Support-size coverage at CV-optimal $T$ (diabetes data)")
-    ax.legend(fontsize=8)
+    ax.legend(loc="lower left", handlelength=1.6, labelspacing=0.4)
     fig.tight_layout()
-    fig.savefig(f"{FIGDIR}/tuning_grid_coverage.png", dpi=200)
+    fig.savefig(f"{FIGDIR}/tuning_grid_coverage.png")
     plt.close(fig)
 
     print("=== Study B ===")
