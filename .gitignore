@@ -4,3 +4,12 @@
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+
+# Professor's private review notes -- not for the public repo
+Comments_SK/
+
+# Local editor/tooling clutter
+.vscode/
+__pycache__/
+_*.json
+_*.log

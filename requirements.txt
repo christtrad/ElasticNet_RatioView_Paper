@@ -3,3 +3,11 @@
 numpy==2.4.4
 matplotlib==3.10.9
 scikit-learn==1.8.0
+scipy==1.16.3
+pandas==3.0.2
+joblib==1.5.2
+
+# Only needed to regenerate data_cache/*.csv from scratch via fetch_datasets.py;
+# not required to run elasticnet_experiments.py itself.
+requests==2.32.4
+rdata==1.1.0
